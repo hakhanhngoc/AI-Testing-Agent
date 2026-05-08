@@ -1,0 +1,18 @@
+# Grafana dashboard provisioning — drops the JSON files in
+# infra/grafana/dashboards/ into the "NOVA" folder on startup.
+# Mounted into the grafana container via docker-compose:
+#   ./grafana/dashboards:/etc/grafana/provisioning/dashboards
+
+apiVersion: 1
+
+providers:
+  - name: 'NOVA'
+    orgId: 1
+    folder: 'NOVA'
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /etc/grafana/provisioning/dashboards
+      foldersFromFilesStructure: true

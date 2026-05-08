@@ -1,0 +1,12 @@
+{
+  "_mock": true,
+  "_description": "A4 Code Fix Suggestion — default fixture. Example: a failed assertion for a mismatched validation error message. A4 suggests tightening the regex on Owner.telephone.",
+  "failureCategory": "ASSERTION",
+  "sourceFilePath": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java",
+  "lineRangeStart": 42,
+  "lineRangeEnd": 46,
+  "originalCode": "@NotBlank\n@Digits(fraction = 0, integer = 10)\n@Column(name = \"telephone\")\nprivate String telephone;",
+  "suggestedCode": "@NotBlank\n@Pattern(regexp = \"^\\\\d{10}$\", message = \"must be exactly 10 digits\")\n@Column(name = \"telephone\")\nprivate String telephone;",
+  "explanation": "The test asserts a 'must be exactly 10 digits' validation message, but the current @Digits annotation emits a generic 'numeric value out of bounds' message when the input is non-numeric. Replacing @Digits with @Pattern that explicitly matches a 10-digit regex produces the message the test expects and tightens the validation to reject non-digit characters.",
+  "patchContent": "--- a/src/main/java/org/springframework/samples/petclinic/owner/Owner.java\n+++ b/src/main/java/org/springframework/samples/petclinic/owner/Owner.java\n@@ -42,4 +42,4 @@\n     @NotBlank\n-    @Digits(fraction = 0, integer = 10)\n+    @Pattern(regexp = \"^\\\\d{10}$\", message = \"must be exactly 10 digits\")\n     @Column(name = \"telephone\")\n     private String telephone;\n"
+}

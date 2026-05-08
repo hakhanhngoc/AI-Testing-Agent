@@ -1,0 +1,99 @@
+{
+  "annotations": {"list": []},
+  "description": "NOVA — LLM cost spend over time. Reads from llm_audit (Postgres) and the per-day Redis counters used by the cost cap.",
+  "editable": true,
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Cost today (USD, all users)",
+      "datasource": {"type": "postgres", "uid": "nova-postgres"},
+      "targets": [
+        {
+          "rawSql": "SELECT COALESCE(SUM(cost_usd), 0) AS total FROM llm_audit WHERE created_at >= date_trunc('day', NOW() AT TIME ZONE 'UTC')",
+          "format": "table"
+        }
+      ],
+      "gridPos": {"h": 4, "w": 6, "x": 0, "y": 0}
+    },
+    {
+      "type": "stat",
+      "title": "Cost last 7d",
+      "datasource": {"type": "postgres", "uid": "nova-postgres"},
+      "targets": [
+        {
+          "rawSql": "SELECT COALESCE(SUM(cost_usd), 0) AS total FROM llm_audit WHERE created_at >= NOW() - INTERVAL '7 days'",
+          "format": "table"
+        }
+      ],
+      "gridPos": {"h": 4, "w": 6, "x": 6, "y": 0}
+    },
+    {
+      "type": "timeseries",
+      "title": "Cost per hour by provider",
+      "datasource": {"type": "postgres", "uid": "nova-postgres"},
+      "targets": [
+        {
+          "rawSql": "SELECT date_trunc('hour', created_at) AS time, provider, SUM(cost_usd) AS cost_usd FROM llm_audit WHERE created_at >= NOW() - INTERVAL '24 hours' GROUP BY 1, 2 ORDER BY 1",
+          "format": "time_series"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 4}
+    },
+    {
+      "type": "table",
+      "title": "Top spenders today",
+      "datasource": {"type": "postgres", "uid": "nova-postgres"},
+      "targets": [
+        {
+          "rawSql": "SELECT u.email AS user, u.tenant_id AS tenant, COUNT(*) AS calls, SUM(la.cost_usd) AS cost_usd FROM llm_audit la JOIN user_actions ua ON ua.id = la.user_action_id JOIN users u ON u.id = ua.user_id WHERE la.created_at >= date_trunc('day', NOW() AT TIME ZONE 'UTC') GROUP BY u.email, u.tenant_id ORDER BY cost_usd DESC LIMIT 25",
+          "format": "table"
+        }
+      ],
+      "gridPos": {"h": 10, "w": 24, "x": 0, "y": 12}
+    },
+    {
+      "type": "timeseries",
+      "title": "Cost per agent (stage_name)",
+      "datasource": {"type": "postgres", "uid": "nova-postgres"},
+      "targets": [
+        {
+          "rawSql": "SELECT date_trunc('hour', created_at) AS time, stage_name, SUM(cost_usd) AS cost_usd FROM llm_audit WHERE created_at >= NOW() - INTERVAL '24 hours' GROUP BY 1, 2 ORDER BY 1",
+          "format": "time_series"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 4}
+    },
+    {
+      "type": "timeseries",
+      "title": "Cost per day by tenant (P2-S6.5)",
+      "description": "Per-tenant spend rolling. With Q3.1=c (one tenant per user), this is effectively per-user. PLATFORM_ADMIN's 'system' tenant covers cross-tenant ops calls.",
+      "datasource": {"type": "postgres", "uid": "nova-postgres"},
+      "targets": [
+        {
+          "rawSql": "SELECT day AS time, tenant_id, total_cost_usd FROM daily_usage_summary WHERE day >= CURRENT_DATE - INTERVAL '14 days' ORDER BY day, tenant_id",
+          "format": "time_series"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 22}
+    },
+    {
+      "type": "table",
+      "title": "Tenant spend leaderboard (last 7d)",
+      "datasource": {"type": "postgres", "uid": "nova-postgres"},
+      "targets": [
+        {
+          "rawSql": "SELECT u.tenant_id AS tenant, u.email AS owner, COUNT(*) AS calls, ROUND(SUM(la.cost_usd)::numeric, 4) AS cost_usd_7d FROM llm_audit la JOIN user_actions ua ON ua.id = la.user_action_id JOIN users u ON u.id = ua.user_id WHERE la.created_at >= NOW() - INTERVAL '7 days' GROUP BY u.tenant_id, u.email ORDER BY cost_usd_7d DESC LIMIT 50",
+          "format": "table"
+        }
+      ],
+      "gridPos": {"h": 10, "w": 12, "x": 12, "y": 22}
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 38,
+  "tags": ["nova", "llm", "cost"],
+  "time": {"from": "now-24h", "to": "now"},
+  "title": "NOVA — LLM cost",
+  "uid": "nova-llm-cost",
+  "version": 2
+}

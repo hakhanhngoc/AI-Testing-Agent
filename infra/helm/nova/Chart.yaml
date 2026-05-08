@@ -1,0 +1,17 @@
+apiVersion: v2
+name: nova
+description: NOVA AI Testing Agent — Helm chart for backend, ai-agents, runner, frontend (P2-S5 starter).
+type: application
+version: 0.1.0
+appVersion: "0.1.0-p2s5"
+keywords:
+  - nova
+  - ai-testing
+  - playwright
+maintainers:
+  - name: FPT NOVA delivery team
+    email: HaNN54@fpt.com
+# Stateful dependencies (postgres, redis, minio) are intentionally NOT
+# bundled — production deploys should run those via dedicated operators
+# (Crunchy Postgres, Bitnami Redis Operator, MinIO Operator). Local
+# K8s smoke testing can layer on Bitnami subcharts manually.

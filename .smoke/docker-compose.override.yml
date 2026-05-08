@@ -1,0 +1,28 @@
+# P2-S6 smoke override — remap host ports to avoid clash with the user's
+# halokid project that already occupies 5432/6379/9000/9001.
+# Container-internal ports unchanged so the service-to-service URLs in
+# infra/docker-compose.yml (postgres:5432, redis:6379, minio:9000) work
+# untouched. Only the host-side port mapping shifts.
+#
+# Use:
+#   docker compose -f infra/docker-compose.yml -f .smoke/docker-compose.override.yml up -d postgres redis minio minio-init
+#
+# BE/FE running on the host then connect to:
+#   Postgres → localhost:5433
+#   Redis    → localhost:6380
+#   MinIO S3 → localhost:9002
+#   MinIO UI → localhost:9003
+
+services:
+  postgres:
+    ports: !override
+      - "5433:5432"
+
+  redis:
+    ports: !override
+      - "6380:6379"
+
+  minio:
+    ports: !override
+      - "9002:9000"
+      - "9003:9001"

@@ -1,0 +1,82 @@
+{
+  "_mock": true,
+  "_description": "A2 Test Case Generator — default fixture. Test cases derived from the 'Create new owner with valid data' approved scenario.",
+  "testCases": [
+    {
+      "title": "TC001 — Create owner George Franklin (valid data)",
+      "precondition": "User is on /owners/new form",
+      "priority": "HIGH",
+      "generatedBy": "AI",
+      "steps": [
+        {
+          "stepOrder": 1,
+          "action": "Navigate to the new owner form",
+          "inputData": "URL: /owners/new",
+          "expectedResult": "Form is rendered with empty fields"
+        },
+        {
+          "stepOrder": 2,
+          "action": "Fill the firstName field",
+          "inputData": "George",
+          "expectedResult": "Field accepts input"
+        },
+        {
+          "stepOrder": 3,
+          "action": "Fill the lastName field",
+          "inputData": "Franklin",
+          "expectedResult": "Field accepts input"
+        },
+        {
+          "stepOrder": 4,
+          "action": "Fill the address field",
+          "inputData": "110 W. Liberty St.",
+          "expectedResult": "Field accepts input"
+        },
+        {
+          "stepOrder": 5,
+          "action": "Fill the city field",
+          "inputData": "Madison",
+          "expectedResult": "Field accepts input"
+        },
+        {
+          "stepOrder": 6,
+          "action": "Fill the telephone field",
+          "inputData": "6085551023",
+          "expectedResult": "Field accepts input"
+        },
+        {
+          "stepOrder": 7,
+          "action": "Click the Add Owner submit button",
+          "inputData": "",
+          "expectedResult": "Form submits; page redirects to /owners/{newId}; a new Owner record is persisted"
+        }
+      ]
+    },
+    {
+      "title": "TC002 — Reject creation when firstName is blank",
+      "precondition": "User is on /owners/new form",
+      "priority": "MEDIUM",
+      "generatedBy": "AI",
+      "steps": [
+        {
+          "stepOrder": 1,
+          "action": "Navigate to the new owner form",
+          "inputData": "URL: /owners/new",
+          "expectedResult": "Form is rendered"
+        },
+        {
+          "stepOrder": 2,
+          "action": "Leave firstName empty, fill remaining required fields with valid data",
+          "inputData": "firstName='', lastName='Franklin', address='110 W. Liberty St.', city='Madison', telephone='6085551023'",
+          "expectedResult": "Field states appear valid except firstName"
+        },
+        {
+          "stepOrder": 3,
+          "action": "Click Add Owner",
+          "inputData": "",
+          "expectedResult": "Form stays on /owners/new; 'must not be blank' validation message is shown next to firstName"
+        }
+      ]
+    }
+  ]
+}

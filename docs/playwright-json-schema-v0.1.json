@@ -1,0 +1,218 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fpt.com/nova/playwright-json-schema/v0.1.json",
+  "title": "NOVA Playwright Test Payload",
+  "description": "Contract between AI Agent A3 (Playwright JSON Generator) and the Playwright Runner. Locked 2026-04-24 as v0.1. Any schema change requires version bump and must update US-7.5, US-3.5, US-4.1, US-4.11.",
+  "type": "object",
+  "required": ["schemaVersion", "testSuite", "baseUrl", "tests"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "0.1",
+      "description": "Schema version; must match current contract."
+    },
+    "testSuite": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Human-readable name for the test suite."
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000
+    },
+    "baseUrl": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://",
+      "description": "Target application base URL."
+    },
+    "timeout": {
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 600000,
+      "default": 30000,
+      "description": "Default timeout (ms) for individual actions."
+    },
+    "navigationTimeout": {
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 600000,
+      "default": 30000
+    },
+    "viewport": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "width": { "type": "integer", "minimum": 320, "maximum": 3840, "default": 1280 },
+        "height": { "type": "integer", "minimum": 240, "maximum": 2160, "default": 720 }
+      }
+    },
+    "browser": {
+      "type": "string",
+      "enum": ["chromium", "firefox", "webkit"],
+      "default": "chromium"
+    },
+    "retries": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3,
+      "default": 0
+    },
+    "tests": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/Test" }
+    }
+  },
+  "$defs": {
+    "Test": {
+      "type": "object",
+      "required": ["name", "steps"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Test case identifier or title, e.g. 'TC001 - Valid Login'."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "preconditions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Step" },
+          "description": "Steps executed before the main steps; failures here mark the test as SKIPPED, not FAILED."
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/Step" }
+        }
+      }
+    },
+    "Step": {
+      "type": "object",
+      "required": ["action"],
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "goto",
+            "click",
+            "dblclick",
+            "fill",
+            "select",
+            "check",
+            "uncheck",
+            "hover",
+            "press",
+            "wait",
+            "wait_for_selector",
+            "wait_for_url",
+            "assert_url",
+            "assert_visible",
+            "assert_hidden",
+            "assert_text",
+            "assert_value",
+            "assert_count",
+            "assert_attribute",
+            "screenshot",
+            "scroll_into_view"
+          ]
+        },
+        "selector": {
+          "type": "string",
+          "description": "Required for DOM-targeting actions (click, fill, assert_visible, etc.); omitted for goto/wait/assert_url."
+        },
+        "selectorStrategy": {
+          "type": "string",
+          "enum": ["testid", "role", "label", "text", "css", "xpath"],
+          "default": "testid",
+          "description": "How to interpret the selector field. Runner resolves in the order shown when strategy is 'testid' fails — see docs/architecture.md §Selector Resolution."
+        },
+        "role": {
+          "type": "string",
+          "description": "For selectorStrategy=role: ARIA role, e.g. 'button', 'link', 'textbox'."
+        },
+        "name": {
+          "type": "string",
+          "description": "For selectorStrategy=role|label: accessible name."
+        },
+        "value": {
+          "type": "string",
+          "description": "For fill/select/press/assert_value/assert_attribute."
+        },
+        "target": {
+          "type": "string",
+          "description": "For goto: path appended to baseUrl. For wait_for_url: URL pattern."
+        },
+        "expected": {
+          "description": "For assert_*: expected value. Type depends on action (string for text, integer for count, etc.).",
+          "oneOf": [
+            { "type": "string" },
+            { "type": "integer" },
+            { "type": "boolean" }
+          ]
+        },
+        "attribute": {
+          "type": "string",
+          "description": "For assert_attribute: attribute name (e.g. 'href', 'data-state')."
+        },
+        "timeout": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 600000,
+          "description": "Override default timeout for this step (ms)."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Human-readable step description for logs and reports."
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "action": { "const": "goto" } }, "required": ["action"] },
+          "then": { "required": ["target"] }
+        },
+        {
+          "if": { "properties": { "action": { "const": "fill" } }, "required": ["action"] },
+          "then": { "required": ["selector", "value"] }
+        },
+        {
+          "if": { "properties": { "action": { "const": "click" } }, "required": ["action"] },
+          "then": { "required": ["selector"] }
+        },
+        {
+          "if": { "properties": { "action": { "const": "assert_url" } }, "required": ["action"] },
+          "then": { "required": ["expected"] }
+        },
+        {
+          "if": { "properties": { "action": { "const": "assert_visible" } }, "required": ["action"] },
+          "then": { "required": ["selector"] }
+        },
+        {
+          "if": { "properties": { "action": { "const": "assert_text" } }, "required": ["action"] },
+          "then": { "required": ["selector", "expected"] }
+        },
+        {
+          "if": { "properties": { "action": { "const": "assert_count" } }, "required": ["action"] },
+          "then": { "required": ["selector", "expected"] }
+        },
+        {
+          "if": { "properties": { "action": { "const": "assert_attribute" } }, "required": ["action"] },
+          "then": { "required": ["selector", "attribute", "expected"] }
+        }
+      ]
+    }
+  }
+}

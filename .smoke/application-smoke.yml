@@ -1,0 +1,58 @@
+# Smoke profile for A1 manual end-to-end (P2-S6).
+# Run: --spring.profiles.active=dev,smoke --spring.config.additional-location=file:./.smoke/application-smoke.yml
+#
+# What this overrides vs application.yml:
+#   - Flyway disabled because EDB-binary Postgres has no pgvector
+#     extension (V1__baseline.sql does CREATE EXTENSION "vector").
+#     We let Hibernate ddl-auto=update create the entity tables — that
+#     covers everything the auth + cookie flow touches (users +
+#     user_actions + llm_audit). code_embeddings has no JPA entity so
+#     it's silently skipped.
+#   - Smoke datasource matches the locally-launched Postgres on :5432.
+#   - Redis is left auto-configured (Lettuce bean is lazy — no Redis
+#     server needed for the auth/SSE-handshake flow).
+
+server:
+  port: 28080
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5433/nova
+    username: nova
+    password: nova_dev_password_change_me
+  data:
+    redis:
+      host: localhost
+      port: 6380
+  # Flyway runs against the dockerized pgvector/pgvector:pg16 image, which
+  # has the vector extension built in — so V1 CREATE EXTENSION succeeds.
+  flyway:
+    enabled: true
+  # Pre-existing entity/column type mismatch on test_scenarios.title_hash
+  # (CHAR vs VARCHAR) trips Hibernate validate. Flyway is authoritative for
+  # schema in this project, so disable validate in smoke. Track as a
+  # P2-S6 follow-up to fix the entity columnDefinition.
+  jpa:
+    hibernate:
+      ddl-auto: none
+
+nova:
+  internal:
+    secret: ""    # don't enforce — simplifies curl
+  audit:
+    encrypt-key: ""    # disabled for smoke (still proves write/read path)
+  minio:
+    endpoint: http://localhost:9002
+  # P2-S6.5 — RLS on so admin user CRUD + tenant isolation can be
+  # exercised against real Postgres. Seeded admin (PLATFORM_ADMIN +
+  # tenant_id='system') bypasses via empty-string session var.
+  tenancy:
+    rls-enabled: true
+
+# Quieter logs so smoke output is readable
+logging:
+  level:
+    root: INFO
+    org.hibernate: WARN
+    com.fpt.nova: INFO
+    org.springframework.web: WARN

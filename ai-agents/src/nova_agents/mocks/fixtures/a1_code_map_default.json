@@ -1,0 +1,89 @@
+{
+  "_mock": true,
+  "_description": "A1 Source Code Analyzer — default fixture. Mirrors the CodeMap Pydantic schema (see schemas/code_map.py, implemented Sprint 2). Based on Spring PetClinic-like structure.",
+  "modules": [
+    {
+      "name": "owners",
+      "description": "Pet owner management module",
+      "path": "src/main/java/org/springframework/samples/petclinic/owner",
+      "domain": "business",
+      "classes": [
+        "Owner",
+        "OwnerController",
+        "OwnerRepository"
+      ]
+    },
+    {
+      "name": "vet",
+      "description": "Veterinarian directory module",
+      "path": "src/main/java/org/springframework/samples/petclinic/vet",
+      "domain": "business",
+      "classes": [
+        "Vet",
+        "VetController",
+        "VetRepository"
+      ]
+    }
+  ],
+  "endpoints": [
+    {
+      "httpMethod": "GET",
+      "path": "/owners/{ownerId}",
+      "handlerClass": "OwnerController",
+      "handlerMethod": "showOwner",
+      "parameters": [
+        { "name": "ownerId", "type": "Integer", "in": "path", "required": true }
+      ],
+      "returnType": "ModelAndView",
+      "validation": [],
+      "module": "owners"
+    },
+    {
+      "httpMethod": "POST",
+      "path": "/owners/new",
+      "handlerClass": "OwnerController",
+      "handlerMethod": "processCreationForm",
+      "parameters": [
+        { "name": "owner", "type": "Owner", "in": "body", "required": true }
+      ],
+      "returnType": "String",
+      "validation": [
+        { "field": "firstName", "constraint": "NotBlank" },
+        { "field": "lastName", "constraint": "NotBlank" },
+        { "field": "telephone", "constraint": "Pattern(\\d{10})" }
+      ],
+      "module": "owners"
+    },
+    {
+      "httpMethod": "GET",
+      "path": "/vets",
+      "handlerClass": "VetController",
+      "handlerMethod": "showVetList",
+      "parameters": [],
+      "returnType": "String",
+      "validation": [],
+      "module": "vet"
+    }
+  ],
+  "components": [],
+  "dependencyGraph": {
+    "edges": [
+      { "from": "OwnerController", "to": "OwnerRepository", "kind": "autowired" },
+      { "from": "VetController", "to": "VetRepository", "kind": "autowired" }
+    ]
+  },
+  "domainClassification": {
+    "auth": [],
+    "payment": [],
+    "session": [],
+    "business": ["OwnerController", "OwnerRepository", "VetController", "VetRepository"],
+    "ui": []
+  },
+  "summary": {
+    "filesScanned": 24,
+    "endpointsFound": 3,
+    "componentsFound": 0,
+    "specDocAttached": false,
+    "partialParse": false
+  }
+}

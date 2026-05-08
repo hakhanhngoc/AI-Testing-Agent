@@ -1,0 +1,59 @@
+{
+  "_mock": true,
+  "_description": "A2 Scenario Generator — default fixture. Three scenarios covering happy path, edge case, and negative for the POST /owners/new endpoint from the A1 mock CodeMap.",
+  "scenarios": [
+    {
+      "title": "Create new owner with valid data",
+      "titleHash": "mock_hash_scn_001",
+      "description": "User submits the new-owner form with valid name, address, city, and a 10-digit phone. System saves the owner and redirects to /owners/{id}.",
+      "module": "owners",
+      "type": "HAPPY_PATH",
+      "priority": "P1",
+      "prioritySource": "AI",
+      "prioritySignals": [
+        "Core business flow: owner creation",
+        "Data-write operation on critical entity",
+        "Dependency depth: controller -> repository"
+      ],
+      "confidence": "HIGH",
+      "confidenceReason": "Well-documented Spring MVC controller with explicit validation annotations",
+      "sourceFilePath": "src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java",
+      "sourceFunction": "processCreationForm",
+      "bddNarrative": "GIVEN the owner form is displayed\nWHEN the user submits a valid Owner payload\nTHEN the owner is persisted AND the page redirects to /owners/{newId}"
+    },
+    {
+      "title": "Reject owner creation with missing required field",
+      "titleHash": "mock_hash_scn_002",
+      "description": "User submits the new-owner form leaving firstName blank. System rejects with a validation error and re-renders the form.",
+      "module": "owners",
+      "type": "NEGATIVE",
+      "priority": "P2",
+      "prioritySource": "AI",
+      "prioritySignals": [
+        "Validation path — P2 by default for input-validation cases"
+      ],
+      "confidence": "HIGH",
+      "confidenceReason": "NotBlank annotation present in source",
+      "sourceFilePath": "src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java",
+      "sourceFunction": "processCreationForm",
+      "bddNarrative": "GIVEN the owner form is displayed\nWHEN the user submits a payload with an empty firstName\nTHEN the form re-renders AND a 'must not be blank' error is shown next to firstName"
+    },
+    {
+      "title": "Reject owner creation with invalid phone format",
+      "titleHash": "mock_hash_scn_003",
+      "description": "User submits the new-owner form with a telephone value that does not match 10 digits. System rejects with a pattern validation error.",
+      "module": "owners",
+      "type": "BOUNDARY",
+      "priority": "P2",
+      "prioritySource": "AI",
+      "prioritySignals": [
+        "Boundary-condition path on input format constraint"
+      ],
+      "confidence": "MEDIUM",
+      "confidenceReason": "Pattern annotation present; regex may not cover all locales",
+      "sourceFilePath": "src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java",
+      "sourceFunction": "processCreationForm",
+      "bddNarrative": "GIVEN the owner form is displayed\nWHEN the user submits a telephone of '123'\nTHEN the form re-renders AND a pattern-violation error is shown next to telephone"
+    }
+  ]
+}

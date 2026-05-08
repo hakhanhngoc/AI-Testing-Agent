@@ -1,0 +1,62 @@
+{
+  "annotations": {"list": []},
+  "description": "NOVA — A1/A2/A3/A4 agent success rate, latency, error breakdown. Source: llm_audit + user_actions.",
+  "editable": true,
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Success rate per agent (%)",
+      "datasource": {"type": "postgres", "uid": "nova-postgres"},
+      "targets": [
+        {
+          "rawSql": "SELECT date_trunc('hour', started_at) AS time, action_type, ROUND(100.0 * SUM(CASE WHEN status='COMPLETED' THEN 1 ELSE 0 END)::NUMERIC / NULLIF(COUNT(*), 0), 2) AS pct FROM user_actions WHERE started_at >= NOW() - INTERVAL '24 hours' GROUP BY 1, 2 ORDER BY 1",
+          "format": "time_series"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0}
+    },
+    {
+      "type": "timeseries",
+      "title": "Agent latency p50 / p95 (ms) — llm_audit duration",
+      "datasource": {"type": "postgres", "uid": "nova-postgres"},
+      "targets": [
+        {
+          "rawSql": "SELECT date_trunc('hour', created_at) AS time, stage_name, percentile_cont(0.5) WITHIN GROUP (ORDER BY duration_ms) AS p50_ms, percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms) AS p95_ms FROM llm_audit WHERE created_at >= NOW() - INTERVAL '24 hours' AND duration_ms IS NOT NULL GROUP BY 1, 2 ORDER BY 1",
+          "format": "time_series"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0}
+    },
+    {
+      "type": "table",
+      "title": "Recent agent failures",
+      "datasource": {"type": "postgres", "uid": "nova-postgres"},
+      "targets": [
+        {
+          "rawSql": "SELECT started_at, action_type, error_message, duration_ms FROM user_actions WHERE status = 'FAILED' AND started_at >= NOW() - INTERVAL '24 hours' ORDER BY started_at DESC LIMIT 50",
+          "format": "table"
+        }
+      ],
+      "gridPos": {"h": 10, "w": 24, "x": 0, "y": 8}
+    },
+    {
+      "type": "stat",
+      "title": "audit-emit FK failures (24h)",
+      "description": "Counts ai-agents log lines where the audit ingest 4xx'd because user_action_id was missing or didn't exist. Comes from Loki.",
+      "datasource": {"type": "loki", "uid": "nova-loki"},
+      "targets": [
+        {
+          "expr": "sum(count_over_time({service=\"ai-agents\"} |= \"audit_emit_failed\" [24h]))"
+        }
+      ],
+      "gridPos": {"h": 4, "w": 6, "x": 0, "y": 18}
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 38,
+  "tags": ["nova", "agents", "a1", "a2", "a3", "a4"],
+  "time": {"from": "now-24h", "to": "now"},
+  "title": "NOVA — Agent health (A1-A4)",
+  "uid": "nova-agent-health",
+  "version": 1
+}

@@ -1,0 +1,36 @@
+# Datasource provisioning for the NOVA Grafana stack.
+# Postgres → backend's primary DB (read-only role recommended in prod).
+# Loki    → ai-agents + backend stdout via promtail/agent.
+# Tempo   → OTLP traces from backend (Spring Boot Actuator) and ai-agents.
+
+apiVersion: 1
+
+datasources:
+  - name: nova-postgres
+    uid: nova-postgres
+    type: postgres
+    access: proxy
+    url: postgres:5432
+    user: ${POSTGRES_USER}
+    secureJsonData:
+      password: ${POSTGRES_PASSWORD}
+    jsonData:
+      database: ${POSTGRES_DB}
+      sslmode: disable
+      postgresVersion: 1600
+      timescaledb: false
+
+  - name: nova-loki
+    uid: nova-loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+
+  - name: nova-tempo
+    uid: nova-tempo
+    type: tempo
+    access: proxy
+    url: http://tempo:3200
+    jsonData:
+      tracesToLogsV2:
+        datasourceUid: nova-loki

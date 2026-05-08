@@ -1,0 +1,106 @@
+# Default values for the NOVA Helm chart. Override per environment via
+# `helm install ... -f values-prod.yaml` or one of the sibling files in
+# this directory. Anything secret should land in the cluster as a
+# Kubernetes Secret first, then referenced via existingSecret.
+
+# Image registry — point at the team's registry (Docker Hub, ECR, Harbor).
+image:
+  registry: ghcr.io/fpt-nova
+  pullPolicy: IfNotPresent
+  pullSecrets: []
+
+ingress:
+  enabled: false
+  className: nginx
+  host: nova.example.com
+  tls:
+    enabled: false
+    secretName: nova-tls
+
+# Fully-qualified DNS for in-cluster service-to-service URLs.
+# Set once and templated into env vars below.
+internalDomain: nova.svc.cluster.local
+
+# Global secrets references — chart never inlines actual secrets.
+# Create these out-of-band, e.g. `kubectl create secret generic nova-secrets --from-literal=...`.
+secrets:
+  existing: nova-secrets
+  keys:
+    jwtSecret: jwt-secret
+    internalSecret: internal-secret
+    anthropicApiKey: anthropic-api-key
+    googleVertexProjectId: google-vertex-project-id
+    novaSeedAdminPassword: seed-admin-password
+    postgresUrl: postgres-url
+    postgresUser: postgres-user
+    postgresPassword: postgres-password
+    redisHost: redis-host
+    minioEndpoint: minio-endpoint
+    minioRootUser: minio-root-user
+    minioRootPassword: minio-root-password
+
+# ----------------------------------------------------------------------
+# Application services
+# ----------------------------------------------------------------------
+backend:
+  enabled: true
+  image: nova-backend
+  tag: 0.1.0-p2s5
+  replicas: 2
+  port: 8080
+  resources:
+    requests: {cpu: 500m, memory: 1Gi}
+    limits:   {cpu: 2,    memory: 2Gi}
+  env:
+    SPRING_PROFILES_ACTIVE: prod
+    AUTH_COOKIE_SECURE: "true"
+    # P2-S6.5 — RLS enforced in prod per SK AX Q3=yes (2026-04-28).
+    # V6 migration enables RLS on every tenant-aware table; setting this
+    # false here would still keep data isolated (Postgres rejects rows
+    # whose tenant_id != session var) but every request would 0-row,
+    # because TenantContextFilter wouldn't set the var.
+    NOVA_TENANCY_RLS_ENABLED: "true"
+  livenessProbe:
+    httpGet: {path: /actuator/health, port: 8080}
+    initialDelaySeconds: 60
+    periodSeconds: 30
+  readinessProbe:
+    httpGet: {path: /actuator/health, port: 8080}
+    initialDelaySeconds: 30
+    periodSeconds: 10
+
+aiAgents:
+  enabled: true
+  image: nova-ai-agents
+  tag: 0.1.0-p2s5
+  replicas: 2
+  port: 8000
+  resources:
+    requests: {cpu: 500m, memory: 1Gi}
+    limits:   {cpu: 2,    memory: 4Gi}
+  env:
+    LLM_MOCK_MODE: "false"
+  # Mount the GCP service account key for Vertex (Gemini A1)
+  vertexSaSecret: nova-vertex-sa
+  vertexSaSecretKey: key.json
+
+runner:
+  enabled: true
+  image: nova-runner
+  tag: 0.1.0-p2s5
+  replicas: 1
+  port: 3100
+  resources:
+    requests: {cpu: 1,  memory: 2Gi}
+    limits:   {cpu: 4,  memory: 4Gi}
+  env: {}
+
+frontend:
+  enabled: true
+  image: nova-frontend
+  tag: 0.1.0-p2s5
+  replicas: 2
+  port: 3000
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits:   {cpu: 500m, memory: 512Mi}

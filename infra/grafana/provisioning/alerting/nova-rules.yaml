@@ -1,0 +1,85 @@
+# Grafana managed alert rules — provisioned at startup. Review thresholds
+# with SK NOVA ops before final cutover (P2-S6); the values here are
+# starter defaults that flag the most common pain points seen in the
+# Phase 1 UAT.
+
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: nova-cost
+    folder: NOVA
+    interval: 5m
+    rules:
+      - uid: nova-cost-cap-near
+        title: NOVA — daily cost approaching cap
+        condition: A
+        data:
+          - refId: A
+            datasourceUid: nova-postgres
+            relativeTimeRange: {from: 86400, to: 0}
+            model:
+              format: table
+              rawSql: |
+                SELECT
+                  u.email AS user,
+                  ROUND(SUM(la.cost_usd)::numeric, 4) AS spend
+                FROM llm_audit la
+                JOIN user_actions ua ON ua.id = la.user_action_id
+                JOIN users u ON u.id = ua.user_id
+                WHERE la.created_at >= date_trunc('day', NOW() AT TIME ZONE 'UTC')
+                GROUP BY u.email
+                HAVING SUM(la.cost_usd) > 0.8 * 20.0  -- 80% of LLM_MAX_COST_PER_USER_PER_DAY default
+        annotations:
+          summary: "User {{$labels.user}} at {{$values.A | humanize}} USD today (>80% of cap)"
+          runbook_url: https://internal.fpt/nova/runbook/cost-cap
+        labels:
+          severity: warning
+          service: nova-llm
+
+  - orgId: 1
+    name: nova-runner
+    folder: NOVA
+    interval: 1m
+    rules:
+      - uid: nova-runner-backlog
+        title: NOVA — runner queue backlog
+        condition: A
+        data:
+          - refId: A
+            datasourceUid: nova-postgres
+            relativeTimeRange: {from: 600, to: 0}
+            model:
+              format: table
+              rawSql: |
+                SELECT COUNT(*) AS depth FROM test_executions
+                WHERE status = 'QUEUED'
+                  AND created_at < NOW() - INTERVAL '5 minutes'
+        annotations:
+          summary: "{{$values.A}} executions in QUEUED for >5min — runner stalled?"
+          runbook_url: https://internal.fpt/nova/runbook/runner-backlog
+        labels:
+          severity: critical
+          service: nova-runner
+
+  - orgId: 1
+    name: nova-agents
+    folder: NOVA
+    interval: 5m
+    rules:
+      - uid: nova-audit-emit-failures
+        title: NOVA — audit-emit FK failures
+        condition: A
+        data:
+          - refId: A
+            datasourceUid: nova-loki
+            relativeTimeRange: {from: 900, to: 0}
+            model:
+              expr: |
+                sum(count_over_time({service="ai-agents"} |= "audit_emit_failed" [15m]))
+        annotations:
+          summary: "ai-agents reported {{$values.A}} audit-emit failures in 15min — token tracking broken"
+          runbook_url: https://internal.fpt/nova/runbook/audit-emit
+        labels:
+          severity: warning
+          service: nova-ai-agents

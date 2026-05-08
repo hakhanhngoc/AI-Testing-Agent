@@ -1,0 +1,31 @@
+{
+  "_mock": true,
+  "_description": "A3 Playwright JSON Generator — default fixture. Conforms to docs/playwright-json-schema-v0.1.json. Translates TC001 'Create owner George Franklin (valid data)' into executable Playwright steps.",
+  "schemaVersion": "0.1",
+  "testSuite": "Owner Management — Create Owner",
+  "description": "Happy-path E2E for POST /owners/new",
+  "baseUrl": "http://localhost:8080",
+  "timeout": 30000,
+  "viewport": { "width": 1280, "height": 720 },
+  "browser": "chromium",
+  "retries": 0,
+  "tests": [
+    {
+      "name": "TC001 - Create owner George Franklin (valid data)",
+      "description": "Happy path owner creation",
+      "tags": ["owners", "happy-path", "p1"],
+      "steps": [
+        { "action": "goto", "target": "/owners/new", "description": "Open new owner form" },
+        { "action": "assert_visible", "selectorStrategy": "role", "role": "heading", "name": "Owner", "description": "Form heading visible" },
+        { "action": "fill", "selectorStrategy": "label", "selector": "First Name", "value": "George" },
+        { "action": "fill", "selectorStrategy": "label", "selector": "Last Name", "value": "Franklin" },
+        { "action": "fill", "selectorStrategy": "label", "selector": "Address", "value": "110 W. Liberty St." },
+        { "action": "fill", "selectorStrategy": "label", "selector": "City", "value": "Madison" },
+        { "action": "fill", "selectorStrategy": "label", "selector": "Telephone", "value": "6085551023" },
+        { "action": "click", "selectorStrategy": "role", "role": "button", "name": "Add Owner" },
+        { "action": "wait_for_url", "target": "/owners/*", "timeout": 10000 },
+        { "action": "assert_visible", "selectorStrategy": "text", "selector": "George Franklin", "description": "New owner appears on detail page" }
+      ]
+    }
+  ]
+}

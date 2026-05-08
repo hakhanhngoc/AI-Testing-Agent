@@ -1,0 +1,136 @@
+spring:
+  application:
+    name: nova-backend
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/nova}
+    username: ${POSTGRES_USER:nova}
+    password: ${POSTGRES_PASSWORD:nova_dev_password_change_me}
+    hikari:
+      maximum-pool-size: 20
+      connection-timeout: 30000
+
+  jpa:
+    hibernate:
+      ddl-auto: validate   # Flyway owns schema, JPA must not mutate it
+    properties:
+      hibernate:
+        jdbc.time_zone: UTC
+        format_sql: true
+    open-in-view: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 100MB
+      max-request-size: 110MB
+
+server:
+  port: 8080
+  forward-headers-strategy: framework
+  compression:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized
+  tracing:
+    sampling:
+      probability: 1.0
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+
+springdoc:
+  api-docs:
+    path: /api/v3/api-docs
+  swagger-ui:
+    path: /api/swagger-ui.html
+
+# Nova application-specific config
+nova:
+  jwt:
+    secret: ${JWT_SECRET:change_me_to_a_long_random_string_at_least_64_chars}
+    access-ttl-minutes: ${JWT_ACCESS_TTL_MINUTES:30}
+    refresh-ttl-days: ${JWT_REFRESH_TTL_DAYS:7}
+
+  auth-cookie:
+    name: ${AUTH_COOKIE_NAME:nova_access_token}
+    # Set AUTH_COOKIE_SECURE=true behind TLS (prod ingress); leave false for plain-HTTP local dev.
+    secure: ${AUTH_COOKIE_SECURE:false}
+    same-site: ${AUTH_COOKIE_SAME_SITE:Lax}
+    path: ${AUTH_COOKIE_PATH:/}
+
+  ai-agents:
+    base-url: ${AI_AGENTS_URL:http://localhost:8000}
+    timeout-seconds: 300
+
+  runner:
+    base-url: ${RUNNER_URL:http://localhost:3100}
+    timeout-seconds: 600
+
+  minio:
+    endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+    access-key: ${MINIO_ROOT_USER:nova_minio}
+    secret-key: ${MINIO_ROOT_PASSWORD:nova_minio_dev_password_change_me}
+    bucket-artifacts: ${MINIO_BUCKET_ARTIFACTS:nova-artifacts}
+    bucket-uploads: ${MINIO_BUCKET_UPLOADS:nova-uploads}
+
+  llm:
+    cost-cap-per-run-usd: ${LLM_MAX_COST_PER_RUN:2.00}
+    cost-cap-per-user-per-day-usd: ${LLM_MAX_COST_PER_USER_PER_DAY:20.00}
+    max-output-tokens-per-call: ${LLM_MAX_OUTPUT_TOKENS_PER_CALL:8000}
+
+  features:
+    token-tracking-enabled: ${FEATURE_TOKEN_TRACKING_ENABLED:true}
+    llm-cache-enabled: ${FEATURE_LLM_CACHE_ENABLED:true}
+
+  internal:
+    secret: ${NOVA_INTERNAL_SECRET:}
+    header-name: ${NOVA_INTERNAL_SECRET_HEADER:X-Internal-Secret}
+
+  # P2-S6 A2 — encryption-at-rest for llm_audit.user_prompt_sample.
+  # 32 raw bytes, base64-encoded — generate via `openssl rand -base64 32`.
+  # Empty = encryption disabled (local dev). Production MUST set this.
+  audit:
+    encrypt-key: ${NOVA_AUDIT_ENCRYPT_KEY:}
+
+  # P2-S5 — multi-tenancy. Schema-level support (column + RLS policies)
+  # ships in Flyway V3/V4; flipping `rls-enabled=true` propagates the JWT
+  # tenantId into the Postgres session var per request. Must be paired
+  # with `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` per the runbook
+  # before policies actually filter anything.
+  tenancy:
+    rls-enabled: ${NOVA_TENANCY_RLS_ENABLED:false}
+
+  seed:
+    admin-email: ${NOVA_SEED_ADMIN_EMAIL:admin@nova.local}
+    admin-password: ${NOVA_SEED_ADMIN_PASSWORD:admin1234}
+    admin-name: ${NOVA_SEED_ADMIN_NAME:Default Admin}
+
+logging:
+  level:
+    root: INFO
+    com.fpt.nova: DEBUG
+    org.springframework.web: INFO
+  pattern:
+    correlation: "[${spring.application.name:},%X{traceId:-},%X{spanId:-}] "
+    level: "%5p ${LOGGING_PATTERN_CORRELATION:}"

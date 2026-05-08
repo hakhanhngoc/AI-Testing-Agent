@@ -1,0 +1,29 @@
+name: Docs CI
+
+on:
+  pull_request:
+    paths:
+      - '**/*.md'
+      - 'docs/**'
+      - '.github/workflows/docs.yml'
+
+jobs:
+  validate-schema:
+    name: Validate Playwright JSON Schema v0.1
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install ajv-cli
+        run: npm install -g ajv-cli ajv-formats
+
+      - name: Meta-validate schema
+        run: |
+          ajv compile --spec=draft2020 \
+            -s docs/playwright-json-schema-v0.1.json \
+            -c ajv-formats

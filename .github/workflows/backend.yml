@@ -1,0 +1,76 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend.yml'
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: nova
+          POSTGRES_PASSWORD: nova_ci
+          POSTGRES_DB: nova_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U nova"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Generate Maven wrapper
+        run: mvn -N wrapper:wrapper -Dmaven=3.9.9
+
+      - name: Validate pom
+        run: ./mvnw -B validate
+
+      - name: Compile
+        run: ./mvnw -B compile
+
+      - name: Test
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/nova_ci
+          POSTGRES_USER: nova
+          POSTGRES_PASSWORD: nova_ci
+          JWT_SECRET: ci_test_secret_long_enough_to_satisfy_hs256_minimum_key_length
+        run: ./mvnw -B test
+
+      - name: Package (skip tests; already ran)
+        run: ./mvnw -B -DskipTests package
+
+      - name: Upload JAR artifact
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-backend-jar
+          path: backend/target/*.jar
+          retention-days: 7

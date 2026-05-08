@@ -1,0 +1,79 @@
+{
+  "annotations": {"list": []},
+  "description": "NOVA — runner queue depth, dispatch latency, pass/fail volume. Reads test_executions directly; queue depth assumes the QUEUED status is the work-not-yet-started backlog.",
+  "editable": true,
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Queue depth (QUEUED right now)",
+      "datasource": {"type": "postgres", "uid": "nova-postgres"},
+      "targets": [
+        {
+          "rawSql": "SELECT COUNT(*) AS depth FROM test_executions WHERE status = 'QUEUED'",
+          "format": "table"
+        }
+      ],
+      "thresholds": {"mode": "absolute", "steps": [
+        {"color": "green", "value": null},
+        {"color": "yellow", "value": 5},
+        {"color": "red", "value": 20}
+      ]},
+      "gridPos": {"h": 4, "w": 6, "x": 0, "y": 0}
+    },
+    {
+      "type": "stat",
+      "title": "Running right now",
+      "datasource": {"type": "postgres", "uid": "nova-postgres"},
+      "targets": [
+        {
+          "rawSql": "SELECT COUNT(*) FROM test_executions WHERE status = 'RUNNING'",
+          "format": "table"
+        }
+      ],
+      "gridPos": {"h": 4, "w": 6, "x": 6, "y": 0}
+    },
+    {
+      "type": "timeseries",
+      "title": "Executions per hour by status",
+      "datasource": {"type": "postgres", "uid": "nova-postgres"},
+      "targets": [
+        {
+          "rawSql": "SELECT date_trunc('hour', created_at) AS time, status, COUNT(*) AS n FROM test_executions WHERE created_at >= NOW() - INTERVAL '24 hours' GROUP BY 1, 2 ORDER BY 1",
+          "format": "time_series"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 4}
+    },
+    {
+      "type": "timeseries",
+      "title": "Execution duration p50 / p95 (ms)",
+      "datasource": {"type": "postgres", "uid": "nova-postgres"},
+      "targets": [
+        {
+          "rawSql": "SELECT date_trunc('hour', completed_at) AS time, percentile_cont(0.5) WITHIN GROUP (ORDER BY duration_ms) AS p50, percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms) AS p95 FROM test_executions WHERE completed_at >= NOW() - INTERVAL '24 hours' AND duration_ms IS NOT NULL GROUP BY 1 ORDER BY 1",
+          "format": "time_series"
+        }
+      ],
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 4}
+    },
+    {
+      "type": "table",
+      "title": "Recent failures",
+      "datasource": {"type": "postgres", "uid": "nova-postgres"},
+      "targets": [
+        {
+          "rawSql": "SELECT te.id, te.created_at, tr.error_message, te.duration_ms, u.email AS dispatched_by FROM test_executions te LEFT JOIN test_results tr ON tr.execution_id = te.id LEFT JOIN users u ON u.id = te.dispatched_by WHERE te.status IN ('FAILED', 'ERROR') AND te.created_at >= NOW() - INTERVAL '24 hours' ORDER BY te.created_at DESC LIMIT 50",
+          "format": "table"
+        }
+      ],
+      "gridPos": {"h": 10, "w": 24, "x": 0, "y": 12}
+    }
+  ],
+  "refresh": "15s",
+  "schemaVersion": 38,
+  "tags": ["nova", "runner", "executions"],
+  "time": {"from": "now-24h", "to": "now"},
+  "title": "NOVA — Runner queue & latency",
+  "uid": "nova-runner",
+  "version": 1
+}

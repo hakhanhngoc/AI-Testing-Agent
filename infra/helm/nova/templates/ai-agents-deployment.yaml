@@ -1,0 +1,70 @@
+{{- if .Values.aiAgents.enabled -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-ai-agents
+  labels:
+    {{- include "nova.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ai-agents
+spec:
+  replicas: {{ .Values.aiAgents.replicas }}
+  selector:
+    matchLabels:
+      {{- include "nova.selectorLabels" (dict "root" . "component" "ai-agents") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "nova.selectorLabels" (dict "root" . "component" "ai-agents") | nindent 8 }}
+    spec:
+      {{- with .Values.image.pullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      volumes:
+        - name: vertex-sa
+          secret:
+            secretName: {{ .Values.aiAgents.vertexSaSecret }}
+            optional: true
+      containers:
+        - name: ai-agents
+          image: {{ include "nova.image" (dict "root" . "image" .Values.aiAgents.image "tag" .Values.aiAgents.tag) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.aiAgents.port }}
+          env:
+            {{- range $k, $v := .Values.aiAgents.env }}
+            - name: {{ $k }}
+              value: {{ $v | quote }}
+            {{- end }}
+            - name: GOOGLE_APPLICATION_CREDENTIALS
+              value: "/secrets/vertex/{{ .Values.aiAgents.vertexSaSecretKey }}"
+            - name: BACKEND_URL
+              value: "http://{{ .Release.Name }}-backend:{{ .Values.backend.port }}"
+            {{- include "nova.secretEnv" (dict "root" . "key" "internalSecret" "envVar" "NOVA_INTERNAL_SECRET") | nindent 12 }}
+            {{- include "nova.secretEnv" (dict "root" . "key" "anthropicApiKey" "envVar" "ANTHROPIC_API_KEY") | nindent 12 }}
+            {{- include "nova.secretEnv" (dict "root" . "key" "googleVertexProjectId" "envVar" "GOOGLE_VERTEX_PROJECT_ID") | nindent 12 }}
+          volumeMounts:
+            - name: vertex-sa
+              mountPath: /secrets/vertex
+              readOnly: true
+          resources: {{- toYaml .Values.aiAgents.resources | nindent 12 }}
+          readinessProbe:
+            httpGet: {path: /health, port: {{ .Values.aiAgents.port }}}
+            initialDelaySeconds: 15
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-ai-agents
+  labels:
+    {{- include "nova.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ai-agents
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "nova.selectorLabels" (dict "root" . "component" "ai-agents") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.aiAgents.port }}
+      targetPort: {{ .Values.aiAgents.port }}
+{{- end -}}

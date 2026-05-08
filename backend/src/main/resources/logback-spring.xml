@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  P2-S5 — log redaction. Spring Boot's default logback config covers level
+  / pattern / appender wiring fine; this file only adds a custom layout
+  pattern that runs masked text through a NovaPiiMasker so emails, IPs,
+  and Authorization Bearer tokens never reach Loki.
+
+  The masker only touches the message body (%m); MDC keys, traceId, and
+  level remain untouched so search-by-correlation-id keeps working.
+
+  Excluded from redaction:
+    * UUIDs (user IDs, action IDs, execution IDs — needed for joins)
+    * Source code in `user_prompt` — corrupting the prompt would break
+      the LLM call. Source code is encrypted at rest in
+      llm_audit.user_prompt_sample (V5 + P2-S6 A2 — set
+      NOVA_AUDIT_ENCRYPT_KEY for deployments carrying real prompts).
+-->
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <conversionRule conversionWord="masked"
+                    converterClass="com.fpt.nova.common.observability.PiiMaskingConverter"/>
+
+    <property name="LOG_PATTERN"
+              value="%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [${spring.application.name:-nova-backend},%X{traceId:-},%X{spanId:-}] [%thread] %-40.40logger{39} : %masked%n"/>
+
+    <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>${LOG_PATTERN}</pattern>
+        </encoder>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="STDOUT"/>
+    </root>
+
+    <logger name="com.fpt.nova" level="DEBUG"/>
+    <logger name="org.springframework.web" level="INFO"/>
+</configuration>

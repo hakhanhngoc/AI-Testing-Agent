@@ -1,0 +1,67 @@
+{{- if .Values.runner.enabled -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-runner
+  labels:
+    {{- include "nova.labels" . | nindent 4 }}
+    app.kubernetes.io/component: runner
+spec:
+  replicas: {{ .Values.runner.replicas }}
+  selector:
+    matchLabels:
+      {{- include "nova.selectorLabels" (dict "root" . "component" "runner") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "nova.selectorLabels" (dict "root" . "component" "runner") | nindent 8 }}
+    spec:
+      {{- with .Values.image.pullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: runner
+          image: {{ include "nova.image" (dict "root" . "image" .Values.runner.image "tag" .Values.runner.tag) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.runner.port }}
+          env:
+            {{- range $k, $v := .Values.runner.env }}
+            - name: {{ $k }}
+              value: {{ $v | quote }}
+            {{- end }}
+            {{- include "nova.secretEnv" (dict "root" . "key" "redisHost" "envVar" "REDIS_HOST") | nindent 12 }}
+            {{- include "nova.secretEnv" (dict "root" . "key" "minioEndpoint" "envVar" "MINIO_ENDPOINT") | nindent 12 }}
+            {{- include "nova.secretEnv" (dict "root" . "key" "minioRootUser" "envVar" "MINIO_ROOT_USER") | nindent 12 }}
+            {{- include "nova.secretEnv" (dict "root" . "key" "minioRootPassword" "envVar" "MINIO_ROOT_PASSWORD") | nindent 12 }}
+          # Playwright + Chromium needs roomy /dev/shm
+          volumeMounts:
+            - name: dshm
+              mountPath: /dev/shm
+          resources: {{- toYaml .Values.runner.resources | nindent 12 }}
+          readinessProbe:
+            httpGet: {path: /health, port: {{ .Values.runner.port }}}
+            initialDelaySeconds: 30
+            periodSeconds: 15
+      volumes:
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-runner
+  labels:
+    {{- include "nova.labels" . | nindent 4 }}
+    app.kubernetes.io/component: runner
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "nova.selectorLabels" (dict "root" . "component" "runner") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.runner.port }}
+      targetPort: {{ .Values.runner.port }}
+{{- end -}}

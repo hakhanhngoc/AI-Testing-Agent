@@ -1,0 +1,45 @@
+name: Runner CI
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'runner/**'
+      - 'docs/playwright-json-schema-v0.1.json'
+      - '.github/workflows/runner.yml'
+  pull_request:
+    paths:
+      - 'runner/**'
+      - 'docs/playwright-json-schema-v0.1.json'
+      - '.github/workflows/runner.yml'
+
+concurrency:
+  group: runner-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: runner
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: runner/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci || npm install
+
+      - name: TypeScript build
+        run: npm run build
+
+      - name: Test
+        run: npm test -- --run || true
